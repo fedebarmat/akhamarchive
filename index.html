@@ -1,0 +1,544 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Arkham Archive</title>
+
+  <!-- PWA -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#0a0a0a">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black">
+  <meta name="apple-mobile-web-app-title" content="Arkham">
+  <link rel="apple-touch-icon" href="icon-192.png">
+
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400;500&family=Montserrat:wght@300;400;500&display=swap" rel="stylesheet">
+
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    :root {
+      --bg:           #0a0a0a;
+      --surface:      #111111;
+      --surface2:     #161616;
+      --border:       rgba(255,255,255,0.07);
+      --border-hover: rgba(255,255,255,0.18);
+      --gold:         #c9a84c;
+      --gold-dim:     rgba(201,168,76,0.15);
+      --text:         #e8e8e8;
+      --text-muted:   #555;
+      --text-mid:     #999;
+      --danger-dim:   rgba(192,57,43,0.1);
+      --success-dim:  rgba(39,174,96,0.12);
+    }
+
+    html, body { min-height: 100%; background: var(--bg); color: var(--text); font-family: 'Montserrat', sans-serif; font-weight: 300; }
+
+    .app { max-width: 1100px; margin: 0 auto; padding: 3rem 2rem 5rem; }
+
+    /* HEADER */
+    .header { display: flex; align-items: flex-end; justify-content: space-between; margin-bottom: 3rem; padding-bottom: 1.75rem; border-bottom: 0.5px solid var(--border); }
+    .logo h1 { font-family: 'Cormorant Garamond', serif; font-size: 32px; font-weight: 300; letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; line-height: 1; }
+    .logo p  { font-size: 10px; font-weight: 300; letter-spacing: 0.35em; color: var(--text-muted); text-transform: uppercase; margin-top: 7px; }
+
+    .stats { display: flex; align-items: flex-end; gap: 2rem; }
+    .stat  { text-align: right; }
+    .stat .num { font-family: 'Cormorant Garamond', serif; font-size: 28px; font-weight: 300; color: var(--gold); line-height: 1; }
+    .stat .lbl { font-size: 9px; letter-spacing: 0.28em; color: var(--text-muted); text-transform: uppercase; margin-top: 4px; }
+    .stat-consola { opacity: 0; transform: translateX(6px); transition: opacity 0.25s, transform 0.25s; pointer-events: none; }
+    .stat-consola.visible { opacity: 1; transform: translateX(0); pointer-events: auto; }
+    .stat-consola .num { color: var(--text-mid); font-size: 22px; }
+    .stat-consola .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 140px; }
+    .stat-sep { width: 0.5px; height: 32px; background: var(--border); align-self: flex-end; margin-bottom: 4px; opacity: 0; transition: opacity 0.25s; }
+    .stat-sep.visible { opacity: 1; }
+
+    /* sync indicator */
+    .sync-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--text-muted); margin-bottom: 6px; align-self: flex-end; transition: background 0.3s; flex-shrink: 0; }
+    .sync-dot.ok      { background: #5acea0; }
+    .sync-dot.loading { background: var(--gold); animation: pulse 1s infinite; }
+    .sync-dot.error   { background: #e07070; }
+    @keyframes pulse { 0%,100% { opacity:1; } 50% { opacity:0.3; } }
+
+    /* CONTROLS */
+    .controls { display: flex; gap: 10px; margin-bottom: 1.5rem; flex-wrap: wrap; align-items: center; }
+    .search-wrap { position: relative; flex: 1; min-width: 200px; }
+    .search-wrap svg { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; stroke: var(--text-muted); fill: none; pointer-events: none; }
+    input[type="text"] { width: 100%; background: var(--surface); border: 0.5px solid var(--border); color: var(--text); font-family: 'Montserrat', sans-serif; font-size: 12px; font-weight: 300; letter-spacing: 0.05em; padding: 10px 12px 10px 36px; border-radius: 4px; outline: none; transition: border-color 0.2s; }
+    input[type="text"]:focus { border-color: var(--gold); }
+    input[type="text"]::placeholder { color: var(--text-muted); }
+    select { background: var(--surface); border: 0.5px solid var(--border); color: var(--text-mid); font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 300; letter-spacing: 0.08em; padding: 10px 14px; border-radius: 4px; outline: none; cursor: pointer; transition: border-color 0.2s; }
+    select:focus { border-color: var(--gold); }
+    .btn { font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 400; letter-spacing: 0.13em; text-transform: uppercase; padding: 10px 18px; border-radius: 4px; cursor: pointer; transition: background 0.2s, transform 0.1s; white-space: nowrap; }
+    .btn:active { transform: scale(0.97); }
+    .btn-add    { background: var(--gold-dim); border: 0.5px solid var(--gold); color: var(--gold); }
+    .btn-add:hover { background: rgba(201,168,76,0.26); }
+    .btn-export { background: rgba(255,255,255,0.04); border: 0.5px solid var(--border-hover); color: var(--text-mid); }
+    .btn-export:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+    .btn-import { background: rgba(255,255,255,0.04); border: 0.5px solid var(--border-hover); color: var(--text-mid); }
+    .btn-import:hover { border-color: #5acea0; color: #5acea0; background: var(--success-dim); }
+    .divider { width: 0.5px; height: 28px; background: var(--border); align-self: center; flex-shrink: 0; }
+
+    /* TABLE */
+    .table-wrap { background: var(--surface); border: 0.5px solid var(--border); border-radius: 8px; overflow: hidden; }
+    table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+    thead tr { background: var(--surface2); border-bottom: 0.5px solid var(--border); }
+    th { padding: 14px 16px; font-size: 9px; font-weight: 500; letter-spacing: 0.25em; text-transform: uppercase; color: var(--text-muted); text-align: left; cursor: pointer; user-select: none; white-space: nowrap; transition: color 0.15s; }
+    th:hover { color: var(--gold); }
+    th .arrow { color: var(--gold); margin-left: 4px; }
+    td { padding: 13px 16px; font-size: 12px; font-weight: 300; letter-spacing: 0.03em; border-bottom: 0.5px solid var(--border); vertical-align: middle; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    tbody tr:last-child td { border-bottom: none; }
+    tbody tr { transition: background 0.12s; }
+    tbody tr:hover { background: rgba(201,168,76,0.035); }
+
+    .col-titulo    { width: 28%; }
+    .col-year      { width: 8%; }
+    .col-consola   { width: 15%; }
+    .col-region    { width: 12%; }
+    .col-condicion { width: 14%; }
+    .col-acciones  { width: 23%; text-align: right; }
+
+    /* BADGES */
+    .badge { display: inline-block; font-size: 9px; font-weight: 500; letter-spacing: 0.15em; text-transform: uppercase; padding: 3px 9px; border-radius: 3px; }
+    .b-sealed  { background: rgba(201,168,76,0.15); color: var(--gold);        border: 0.5px solid rgba(201,168,76,0.35); }
+    .b-cibplus { background: rgba(39,174,96,0.15);  color: #4ddba0;            border: 0.5px solid rgba(77,219,160,0.35); }
+    .b-cib     { background: rgba(39,174,96,0.10);  color: #5acea0;            border: 0.5px solid rgba(90,206,160,0.3);  }
+    .b-boxed   { background: rgba(52,152,219,0.12); color: #7db8e8;            border: 0.5px solid rgba(125,184,232,0.3); }
+    .b-nobox   { background: rgba(230,126,34,0.12); color: #e09a5c;            border: 0.5px solid rgba(224,154,92,0.3);  }
+    .b-loose   { background: rgba(150,150,150,0.08);color: var(--text-muted);  border: 0.5px solid rgba(150,150,150,0.2); }
+
+    /* ROW ACTIONS */
+    .actions { display: flex; gap: 6px; justify-content: flex-end; align-items: center; }
+    .btn-edit, .btn-del { font-family: 'Montserrat', sans-serif; font-size: 9px; font-weight: 500; letter-spacing: 0.12em; text-transform: uppercase; padding: 6px 12px; border-radius: 3px; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+    .btn-edit { background: none; border: 0.5px solid var(--border-hover); color: var(--text-mid); }
+    .btn-edit:hover { border-color: var(--gold); color: var(--gold); background: var(--gold-dim); }
+    .btn-del  { background: none; border: 0.5px solid rgba(192,57,43,0.35); color: #c0614e; }
+    .btn-del:hover { border-color: rgba(192,57,43,0.7); color: #e07070; background: var(--danger-dim); }
+
+    /* EMPTY */
+    .empty { text-align: center; padding: 4rem 1rem; color: var(--text-muted); font-size: 12px; letter-spacing: 0.1em; }
+    .empty span { display: block; font-size: 28px; margin-bottom: 12px; opacity: 0.25; }
+
+    /* MODAL BASE */
+    .overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.82); align-items: center; justify-content: center; z-index: 200; padding: 1rem; }
+    .overlay.open { display: flex; }
+    .modal { background: var(--surface); border: 0.5px solid rgba(201,168,76,0.35); border-radius: 10px; padding: 2.25rem; width: 100%; max-width: 500px; animation: fadeUp 0.18s ease; }
+    @keyframes fadeUp { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:translateY(0); } }
+    .modal h2 { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 300; letter-spacing: 0.14em; color: var(--gold); text-transform: uppercase; margin-bottom: 1.75rem; }
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 1.75rem; }
+    .form-group { display: flex; flex-direction: column; gap: 7px; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-group label { font-size: 9px; font-weight: 500; letter-spacing: 0.28em; text-transform: uppercase; color: var(--text-muted); }
+    .form-group input, .form-group select { padding: 10px 13px; font-size: 12px; font-weight: 300; width: 100%; border-radius: 4px; }
+    .form-group select { appearance: auto; }
+    .modal-footer { display: flex; gap: 10px; justify-content: flex-end; }
+    .btn-cancel { background: none; border: 0.5px solid var(--border); color: var(--text-muted); font-family: 'Montserrat', sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 10px 20px; border-radius: 4px; cursor: pointer; transition: all 0.15s; }
+    .btn-cancel:hover { border-color: var(--border-hover); color: var(--text); }
+    .btn-save { background: var(--gold-dim); border: 0.5px solid var(--gold); color: var(--gold); font-family: 'Montserrat', sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 10px 26px; border-radius: 4px; cursor: pointer; transition: background 0.2s; }
+    .btn-save:hover { background: rgba(201,168,76,0.28); }
+
+    /* CONFIRM MODAL */
+    .confirm-modal { max-width: 400px; }
+    .confirm-modal h2 { font-size: 18px; margin-bottom: 1rem; }
+    .confirm-body { font-size: 12px; font-weight: 300; color: var(--text-mid); letter-spacing: 0.04em; line-height: 1.7; margin-bottom: 1.75rem; }
+    .confirm-body strong { color: var(--text); font-weight: 400; }
+    .btn-confirm-del { background: var(--danger-dim); border: 0.5px solid rgba(192,57,43,0.6); color: #e07070; font-family: 'Montserrat', sans-serif; font-size: 11px; letter-spacing: 0.12em; text-transform: uppercase; padding: 10px 22px; border-radius: 4px; cursor: pointer; transition: background 0.2s; }
+    .btn-confirm-del:hover { background: rgba(192,57,43,0.18); }
+
+    /* TOAST */
+    .toast { position: fixed; bottom: 2rem; left: 50%; transform: translateX(-50%) translateY(20px); background: var(--surface); border: 0.5px solid var(--border-hover); color: var(--text); font-family: 'Montserrat', sans-serif; font-size: 11px; letter-spacing: 0.1em; padding: 12px 22px; border-radius: 6px; opacity: 0; transition: opacity 0.25s, transform 0.25s; pointer-events: none; z-index: 999; white-space: nowrap; }
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+    .toast.ok  { border-color: rgba(90,206,160,0.5);  color: #5acea0; }
+    .toast.err { border-color: rgba(224,112,112,0.5); color: #e07070; }
+
+    /* FOOTER */
+    .footer { margin-top: 2.5rem; text-align: center; font-size: 10px; letter-spacing: 0.18em; color: var(--text-muted); text-transform: uppercase; line-height: 1.8; }
+  </style>
+</head>
+<body>
+
+<div class="app">
+  <header class="header">
+    <div class="logo">
+      <h1>Arkham Archive</h1>
+      <p>Retro Game Collection</p>
+    </div>
+    <div class="stats">
+      <div class="sync-dot" id="sync-dot" title="Estado de sincronización"></div>
+      <div class="stat stat-consola" id="stat-consola">
+        <div class="num" id="stat-consola-num">0</div>
+        <div class="lbl" id="stat-consola-lbl">—</div>
+      </div>
+      <div class="stat-sep" id="stat-sep"></div>
+      <div class="stat">
+        <div class="num" id="stat-total">0</div>
+        <div class="lbl">Total</div>
+      </div>
+    </div>
+  </header>
+
+  <div class="controls">
+    <div class="search-wrap">
+      <svg viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="11" cy="11" r="7"/><line x1="16.5" y1="16.5" x2="22" y2="22"/>
+      </svg>
+      <input type="text" id="search" placeholder="Buscar por título o consola…">
+    </div>
+    <select id="flt-consola"><option value="">Todas las consolas</option></select>
+    <select id="flt-condicion">
+      <option value="">Toda condición</option>
+      <option value="CIB">CIB</option>
+      <option value="CIB+">CIB+</option>
+      <option value="SEALED">SEALED</option>
+      <option value="BOXED">BOXED</option>
+      <option value="NO BOX">NO BOX</option>
+      <option value="LOOSE">LOOSE</option>
+    </select>
+    <div class="divider"></div>
+    <button class="btn btn-export" id="btn-export">↓ Exportar</button>
+    <button class="btn btn-import" id="btn-import">↑ Importar</button>
+    <input type="file" id="file-input" accept=".json" style="display:none">
+    <div class="divider"></div>
+    <button class="btn btn-add" id="btn-add">+ Agregar</button>
+  </div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th class="col-titulo"    data-sort="titulo">   Título    <span class="arrow" id="arr-titulo"></span></th>
+          <th class="col-year"      data-sort="year">     Año       <span class="arrow" id="arr-year"></span></th>
+          <th class="col-consola"   data-sort="consola">  Consola   <span class="arrow" id="arr-consola"></span></th>
+          <th class="col-region"    data-sort="region">   Región    <span class="arrow" id="arr-region"></span></th>
+          <th class="col-condicion" data-sort="condicion">Condición <span class="arrow" id="arr-condicion"></span></th>
+          <th class="col-acciones"></th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+
+  <footer class="footer">
+    Sincronizado en tiempo real · Los datos se actualizan en todos tus dispositivos automáticamente
+  </footer>
+</div>
+
+<!-- MODAL AGREGAR / EDITAR -->
+<div class="overlay" id="overlay-form">
+  <div class="modal" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+    <h2 id="modal-title">Nuevo juego</h2>
+    <div class="form-grid">
+      <div class="form-group full">
+        <label>Título</label>
+        <input type="text" id="f-titulo" placeholder="Ej: Super Mario World" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Consola</label>
+        <input type="text" id="f-consola" placeholder="Ej: SNES, PS1, N64…" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Año</label>
+        <input type="text" id="f-year" placeholder="Ej: 1996" maxlength="4" autocomplete="off">
+      </div>
+      <div class="form-group">
+        <label>Región</label>
+        <select id="f-region">
+          <option value="NTSC">🇺🇸 NTSC</option>
+          <option value="PAL">🇪🇺 PAL</option>
+          <option value="NTSC-J">🇯🇵 NTSC-J</option>
+          <option value="BRA">🇧🇷 BRA</option>
+          <option value="ARG">🇦🇷 ARG</option>
+          <option value="LATAM">🌎 LATAM</option>
+        </select>
+      </div>
+      <div class="form-group full">
+        <label>Condición</label>
+        <select id="f-condicion">
+          <option value="CIB">CIB — Complete in Box</option>
+          <option value="CIB+">CIB+ — Complete in Box + extras</option>
+          <option value="SEALED">SEALED — Sellado de fábrica</option>
+          <option value="BOXED">BOXED — Caja sin manual</option>
+          <option value="NO BOX">NO BOX — Sin caja</option>
+          <option value="LOOSE">LOOSE — Solo cartucho / disco</option>
+        </select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="btn-cancel-form">Cancelar</button>
+      <button class="btn-save"   id="btn-save">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL CONFIRMAR ELIMINACIÓN -->
+<div class="overlay" id="overlay-confirm">
+  <div class="modal confirm-modal" role="dialog" aria-modal="true">
+    <h2>Eliminar juego</h2>
+    <div class="confirm-body">
+      ¿Confirmás que querés eliminar <strong id="confirm-name"></strong>?<br>
+      Esta acción no se puede deshacer.
+    </div>
+    <div class="modal-footer">
+      <button class="btn-cancel" id="btn-cancel-confirm">Cancelar</button>
+      <button class="btn-confirm-del" id="btn-confirm-del">Eliminar</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<!-- FIREBASE -->
+<script type="module">
+  import { initializeApp }                              from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-app.js';
+  import { getFirestore, collection, onSnapshot,
+           addDoc, updateDoc, deleteDoc, doc }          from 'https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore.js';
+
+  /* ── CONFIG ── */
+  const firebaseConfig = {
+    apiKey:            "AIzaSyAUdy3R3aPBhOMxCX4SrUmZCHFCMvrhFFc",
+    authDomain:        "arkhamarchive.firebaseapp.com",
+    projectId:         "arkhamarchive",
+    storageBucket:     "arkhamarchive.firebasestorage.app",
+    messagingSenderId: "741094463786",
+    appId:             "1:741094463786:web:bf13edcb458ae2e4cc6653"
+  };
+
+  const app = initializeApp(firebaseConfig);
+  const db  = getFirestore(app);
+  const col = collection(db, 'games');
+
+  /* ── STATE ── */
+  const regionFlags = { NTSC:'🇺🇸', PAL:'🇪🇺', 'NTSC-J':'🇯🇵', BRA:'🇧🇷', ARG:'🇦🇷', LATAM:'🌎' };
+  const badgeClass  = { 'SEALED':'b-sealed','CIB+':'b-cibplus','CIB':'b-cib','BOXED':'b-boxed','NO BOX':'b-nobox','LOOSE':'b-loose' };
+
+  let games      = [];
+  let editId     = null;
+  let deleteId   = null;
+  let sortKey    = 'titulo';
+  let sortDir    = 1;
+  let searchQ    = '';
+  let fltConsola = '';
+  let fltCond    = '';
+
+  /* ── SYNC DOT ── */
+  function setSyncDot(state) {
+    const d = document.getElementById('sync-dot');
+    d.className = `sync-dot ${state}`;
+  }
+
+  /* ── TOAST ── */
+  let toastTimer;
+  function showToast(msg, type = 'ok') {
+    const el = document.getElementById('toast');
+    el.textContent = msg; el.className = `toast ${type} show`;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+  }
+
+  /* ── REALTIME LISTENER ── */
+  setSyncDot('loading');
+  onSnapshot(col, snap => {
+    games = snap.docs.map(d => ({ _id: d.id, ...d.data() }));
+    setSyncDot('ok');
+    render();
+  }, () => setSyncDot('error'));
+
+  /* ── EXPORT ── */
+  function exportJSON() {
+    if (!games.length) { showToast('No hay juegos para exportar.', 'err'); return; }
+    const date    = new Date().toISOString().slice(0, 10);
+    const clean   = games.map(({ _id, ...rest }) => rest);
+    const blob    = new Blob([JSON.stringify(clean, null, 2)], { type: 'application/json' });
+    const url     = URL.createObjectURL(blob);
+    const a       = document.createElement('a');
+    a.href = url; a.download = `arkham-archive-${date}.json`; a.click();
+    URL.revokeObjectURL(url);
+    showToast(`${games.length} juego${games.length > 1 ? 's' : ''} exportado${games.length > 1 ? 's' : ''}.`, 'ok');
+  }
+
+  /* ── IMPORT ── */
+  function importJSON(file) {
+    const reader = new FileReader();
+    reader.onload = async e => {
+      try {
+        const data = JSON.parse(e.target.result);
+        if (!Array.isArray(data)) throw new Error();
+        const valid = data.filter(g => g.titulo && g.consola);
+        if (!valid.length) { showToast('El archivo no contiene juegos válidos.', 'err'); return; }
+        setSyncDot('loading');
+        for (const g of valid) {
+          const { _id, id, ...rest } = g;
+          await addDoc(col, rest);
+        }
+        showToast(`${valid.length} juego${valid.length > 1 ? 's' : ''} importado${valid.length > 1 ? 's' : ''}.`, 'ok');
+      } catch(e) { showToast('Error al leer el archivo.', 'err'); setSyncDot('error'); }
+    };
+    reader.readAsText(file);
+  }
+
+  /* ── HELPERS ── */
+  function esc(s) { return String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;'); }
+
+  function filtered() {
+    return games
+      .filter(g => {
+        const q = searchQ.toLowerCase();
+        if (q && !g.titulo.toLowerCase().includes(q) && !g.consola.toLowerCase().includes(q)) return false;
+        if (fltConsola && g.consola !== fltConsola) return false;
+        if (fltCond    && g.condicion !== fltCond)  return false;
+        return true;
+      })
+      .sort((a, b) => {
+        const av = (a[sortKey]||'').toString().toLowerCase();
+        const bv = (b[sortKey]||'').toString().toLowerCase();
+        return av < bv ? -sortDir : av > bv ? sortDir : 0;
+      });
+  }
+
+  /* ── RENDER ── */
+  function render() {
+    document.getElementById('stat-total').textContent = games.length;
+
+    const consolaStat = document.getElementById('stat-consola');
+    const consolaNum  = document.getElementById('stat-consola-num');
+    const consolaLbl  = document.getElementById('stat-consola-lbl');
+    const sep         = document.getElementById('stat-sep');
+    if (fltConsola) {
+      consolaNum.textContent = games.filter(g => g.consola === fltConsola).length;
+      consolaLbl.textContent = fltConsola.toUpperCase();
+      consolaStat.classList.add('visible'); sep.classList.add('visible');
+    } else {
+      consolaStat.classList.remove('visible'); sep.classList.remove('visible');
+    }
+
+    const fc = document.getElementById('flt-consola'), prev = fc.value;
+    fc.innerHTML = '<option value="">Todas las consolas</option>'
+      + [...new Set(games.map(g => g.consola))].sort().map(c => `<option value="${esc(c)}">${esc(c)}</option>`).join('');
+    fc.value = prev;
+
+    ['titulo','year','consola','region','condicion'].forEach(k => {
+      const el = document.getElementById('arr-' + k);
+      if (el) el.textContent = sortKey === k ? (sortDir === 1 ? '↑' : '↓') : '';
+    });
+
+    const list = filtered(), tbody = document.getElementById('tbody');
+    if (!list.length) {
+      tbody.innerHTML = `<tr><td colspan="6"><div class="empty"><span>🎮</span>No se encontraron juegos.</div></td></tr>`;
+      return;
+    }
+
+    tbody.innerHTML = list.map(g => `
+      <tr>
+        <td title="${esc(g.titulo)}" style="font-weight:400;letter-spacing:.04em">${esc(g.titulo)}</td>
+        <td style="color:var(--text-muted)">${esc(g.year||'—')}</td>
+        <td style="color:var(--text-mid)">${esc(g.consola)}</td>
+        <td>${regionFlags[g.region]||''} <span style="color:var(--text-mid);font-size:11px">${esc(g.region)}</span></td>
+        <td><span class="badge ${badgeClass[g.condicion]||'b-loose'}">${esc(g.condicion)}</span></td>
+        <td><div class="actions">
+          <button class="btn-edit" onclick="openEdit('${g._id}')">Editar</button>
+          <button class="btn-del"  onclick="openConfirmDelete('${g._id}')">Eliminar</button>
+        </div></td>
+      </tr>`).join('');
+  }
+
+  /* ── FORM MODAL ── */
+  function openModal(id = null) {
+    editId = id;
+    document.getElementById('modal-title').textContent = id ? 'Editar juego' : 'Nuevo juego';
+    if (id) {
+      const g = games.find(x => x._id === id); if (!g) return;
+      document.getElementById('f-titulo').value    = g.titulo;
+      document.getElementById('f-consola').value   = g.consola;
+      document.getElementById('f-region').value    = g.region;
+      document.getElementById('f-condicion').value = g.condicion;
+      document.getElementById('f-year').value      = g.year || '';
+    } else {
+      ['f-titulo','f-consola','f-year'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('f-region').value    = 'NTSC';
+      document.getElementById('f-condicion').value = 'CIB';
+    }
+    document.getElementById('overlay-form').classList.add('open');
+    setTimeout(() => document.getElementById('f-titulo').focus(), 80);
+  }
+
+  function closeForm() { document.getElementById('overlay-form').classList.remove('open'); editId = null; }
+
+  async function saveGame() {
+    const titulo  = document.getElementById('f-titulo').value.trim();
+    const consola = document.getElementById('f-consola').value.trim();
+    if (!titulo)  { showToast('El título es requerido.', 'err');  document.getElementById('f-titulo').focus();  return; }
+    if (!consola) { showToast('La consola es requerida.', 'err'); document.getElementById('f-consola').focus(); return; }
+    const data = {
+      titulo, consola,
+      region:    document.getElementById('f-region').value,
+      condicion: document.getElementById('f-condicion').value,
+      year:      document.getElementById('f-year').value.trim()
+    };
+    try {
+      setSyncDot('loading');
+      if (editId) {
+        await updateDoc(doc(db, 'games', editId), data);
+        showToast('Juego actualizado.', 'ok');
+      } else {
+        await addDoc(col, data);
+        showToast('Juego agregado.', 'ok');
+      }
+      closeForm();
+    } catch(e) { showToast('Error al guardar.', 'err'); setSyncDot('error'); }
+  }
+
+  /* ── CONFIRM DELETE ── */
+  function openConfirmDelete(id) {
+    const g = games.find(x => x._id === id); if (!g) return;
+    deleteId = id;
+    document.getElementById('confirm-name').textContent = g.titulo;
+    document.getElementById('overlay-confirm').classList.add('open');
+  }
+
+  function closeConfirm() { document.getElementById('overlay-confirm').classList.remove('open'); deleteId = null; }
+
+  async function confirmDelete() {
+    if (!deleteId) return;
+    try {
+      setSyncDot('loading');
+      await deleteDoc(doc(db, 'games', deleteId));
+      showToast('Juego eliminado.', 'ok');
+      closeConfirm();
+    } catch(e) { showToast('Error al eliminar.', 'err'); setSyncDot('error'); }
+  }
+
+  /* ── EXPOSE GLOBALS ── */
+  window.openEdit          = openModal;
+  window.openConfirmDelete = openConfirmDelete;
+
+  /* ── EVENTS ── */
+  document.getElementById('btn-add').addEventListener('click', () => openModal());
+  document.getElementById('btn-cancel-form').addEventListener('click', closeForm);
+  document.getElementById('btn-save').addEventListener('click', saveGame);
+  document.getElementById('btn-cancel-confirm').addEventListener('click', closeConfirm);
+  document.getElementById('btn-confirm-del').addEventListener('click', confirmDelete);
+  document.getElementById('btn-export').addEventListener('click', exportJSON);
+  document.getElementById('btn-import').addEventListener('click', () => { document.getElementById('file-input').value = ''; document.getElementById('file-input').click(); });
+  document.getElementById('file-input').addEventListener('change', e => { if (e.target.files[0]) importJSON(e.target.files[0]); });
+  document.getElementById('overlay-form').addEventListener('click',    e => { if (e.target === e.currentTarget) closeForm(); });
+  document.getElementById('overlay-confirm').addEventListener('click', e => { if (e.target === e.currentTarget) closeConfirm(); });
+  document.getElementById('search').addEventListener('input', e => { searchQ = e.target.value; render(); });
+  document.getElementById('flt-consola').addEventListener('change', e => { fltConsola = e.target.value; render(); });
+  document.getElementById('flt-condicion').addEventListener('change', e => { fltCond = e.target.value; render(); });
+  document.querySelectorAll('th[data-sort]').forEach(th => {
+    th.addEventListener('click', () => {
+      const k = th.dataset.sort;
+      sortKey === k ? sortDir *= -1 : (sortKey = k, sortDir = 1);
+      render();
+    });
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeForm(); closeConfirm(); } });
+
+  /* ── SERVICE WORKER ── */
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+</script>
+</body>
+</html>
